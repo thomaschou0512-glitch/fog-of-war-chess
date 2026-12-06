@@ -52,8 +52,6 @@ class GameSession:
         self.target_piece: str = "Queen"
         self.cached_estimation: dict | None = None
         self.cached_for_side: str | None = None
-        self.captured_white: list[str] = []
-        self.captured_black: list[str] = []
         self.predict_remaining: dict[str, int] = {
             "white": MAX_PREDICTIONS_PER_SIDE,
             "black": MAX_PREDICTIONS_PER_SIDE,
@@ -66,36 +64,26 @@ class GameSession:
     def reset(self) -> None:
         self.engine = FogOfWarChessEngine()
         self.target_piece = "Queen"
-        self.captured_white = []
-        self.captured_black = []
         self.predict_remaining = {
             "white": MAX_PREDICTIONS_PER_SIDE,
             "black": MAX_PREDICTIONS_PER_SIDE,
         }
         self.clear_prediction()
 
-    def record_capture_before_push(self, move: chess.Move) -> None:
-        """Inspect board before push_move to record any captured piece."""
-        board = self.engine.board
-        captured_piece: chess.Piece | None = None
+    def _captured_sorted(self, color: chess.Color) -> list[str]:
+        """Captured pieces of ``color``, sorted for display (single source: the engine)."""
+        return sorted(
+            self.engine.captured_pieces[color],
+            key=lambda name: PIECE_SORT_ORDER.get(name, 99),
+        )
 
-        if board.is_en_passant(move):
-            ep_sq = chess.square(
-                chess.square_file(move.to_square),
-                chess.square_rank(move.from_square),
-            )
-            captured_piece = board.piece_at(ep_sq)
-        else:
-            captured_piece = board.piece_at(move.to_square)
+    @property
+    def captured_white(self) -> list[str]:
+        return self._captured_sorted(chess.WHITE)
 
-        if captured_piece is not None:
-            p_name = PIECE_TYPE_NAMES.get(captured_piece.piece_type, "Pawn")
-            if captured_piece.color == chess.WHITE:
-                self.captured_white.append(p_name)
-                self.captured_white.sort(key=lambda x: PIECE_SORT_ORDER.get(x, 99))
-            else:
-                self.captured_black.append(p_name)
-                self.captured_black.sort(key=lambda x: PIECE_SORT_ORDER.get(x, 99))
+    @property
+    def captured_black(self) -> list[str]:
+        return self._captured_sorted(chess.BLACK)
 
     def _enrich_masked_info(self, color: chess.Color, masked_info: dict) -> dict:
         side_str = "white" if color == chess.WHITE else "black"
@@ -1033,7 +1021,6 @@ def make_move(req: MoveRequest) -> dict:
     if move not in legal_moves:
         raise HTTPException(status_code=400, detail="Illegal move under fog-of-war rules")
 
-    session.record_capture_before_push(move)
     session.engine.push_move(move)
     session.clear_prediction()
     return session.build_state()
