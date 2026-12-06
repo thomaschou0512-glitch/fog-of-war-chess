@@ -59,6 +59,13 @@ python -m uvicorn app:app --reload --port 8001
 
 > ⚠️ 請勿提交 `.env`；它已列在 `.gitignore`。
 
+## 測試
+
+```bash
+pip install -r requirements-dev.txt
+python -m pytest
+```
+
 ## API
 
 | Method | Path | 說明 |
