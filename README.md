@@ -44,10 +44,10 @@ pip install -r requirements.txt
 cp .env.example .env          # Windows: copy .env.example .env
 # 編輯 .env，填入 GEMINI_API_KEY
 
-python -m uvicorn app:app --reload
+python -m uvicorn app:app --reload --port 8001
 ```
 
-開啟瀏覽器前往 <http://127.0.0.1:8000>。
+開啟瀏覽器前往 <http://127.0.0.1:8001>。
 
 ### 環境變數
 
