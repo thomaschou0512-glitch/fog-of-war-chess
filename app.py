@@ -228,6 +228,24 @@ HTML_PAGE = """<!DOCTYPE html>
       gap: 18px;
       align-items: start;
     }
+    .main-grid.single {
+      grid-template-columns: 420px 340px;
+    }
+    .handoff {
+      position: fixed;
+      inset: 0;
+      background: #0b0f17;
+      z-index: 1000;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 20px;
+      text-align: center;
+    }
+    .handoff h1 { font-size: 34px; margin: 0; }
+    .handoff p { color: #94a3b8; margin: 0; }
+    .handoff button { font-size: 18px; padding: 12px 28px; }
     .board-card {
       background: #1c222e;
       padding: 12px;
@@ -437,6 +455,11 @@ HTML_PAGE = """<!DOCTYPE html>
   </style>
 </head>
 <body>
+  <div id="handoff" class="handoff">
+    <h1 id="handoffTitle"></h1>
+    <p>請把電腦交給這位玩家，確認對方沒有偷看後再按下按鈕。</p>
+    <button id="handoffBtn" class="primary-btn" type="button">我準備好了</button>
+  </div>
   <div class="page">
     <div class="top-bar">
       <div class="row">
@@ -469,10 +492,13 @@ HTML_PAGE = """<!DOCTYPE html>
     </div>
 
     <div id="winnerBanner" class="winner-banner"></div>
+    <label class="small-muted" style="align-self:flex-end;">
+      <input type="checkbox" id="showAllToggle" /> Show both views (demo / debug)
+    </label>
     <div id="errorMsg" class="msg-error"></div>
 
-    <div class="main-grid">
-      <div class="board-card">
+    <div id="mainGrid" class="main-grid">
+      <div id="cardWhite" class="board-card">
         <div class="board-header">
           <span>White View <span id="whiteQuotaHint" class="small-muted"></span></span>
           <span id="whiteTopHint" class="small-muted"></span>
@@ -490,7 +516,7 @@ HTML_PAGE = """<!DOCTYPE html>
         </div>
       </div>
 
-      <div class="board-card">
+      <div id="cardBlack" class="board-card">
         <div class="board-header">
           <span>Black View <span id="blackQuotaHint" class="small-muted"></span></span>
           <span id="blackTopHint" class="small-muted"></span>
@@ -558,6 +584,24 @@ let selectedSquare = null;
 let pendingPromotion = null;
 let currentState = null;
 let isPredicting = false;
+let showAll = false;
+
+function armHandoff() {
+  if (!currentState || currentState.winner) return;
+  const side = currentState.active_turn;
+  document.getElementById("handoffTitle").textContent =
+    `輪到 ${side === "white" ? "白方 White" : "黑方 Black"}`;
+  document.getElementById("handoff").style.display = "flex";
+}
+
+document.getElementById("handoffBtn").addEventListener("click", () => {
+  document.getElementById("handoff").style.display = "none";
+});
+
+document.getElementById("showAllToggle").addEventListener("change", (e) => {
+  showAll = e.target.checked;
+  render(currentState);
+});
 
 function setError(msg) {
   document.getElementById("errorMsg").textContent = msg || "";
@@ -644,6 +688,7 @@ async function submitUciMove(uci) {
   hidePromoBar();
   try {
     currentState = await apiMove(uci);
+    armHandoff();
     render(currentState);
   } catch (err) {
     setError(err.message);
@@ -838,6 +883,13 @@ function render(state) {
     banner.style.display = "none";
   }
 
+  const bothVisible = showAll || Boolean(state.winner);
+  document.getElementById("cardWhite").style.display =
+    (bothVisible || activeTurn === "white") ? "" : "none";
+  document.getElementById("cardBlack").style.display =
+    (bothVisible || activeTurn === "black") ? "" : "none";
+  document.getElementById("mainGrid").classList.toggle("single", !bothVisible);
+
   renderSingleBoard("boardWhite", "white", state.white, hasPred && activeTurn === "white", activeTurn === "white");
   renderSingleBoard("boardBlack", "black", state.black, hasPred && activeTurn === "black", activeTurn === "black");
 
@@ -929,6 +981,7 @@ document.getElementById("resetBtn").addEventListener("click", async () => {
   selectedSquare = null;
   hidePromoBar();
   currentState = await apiReset();
+  armHandoff();
   render(currentState);
 });
 
@@ -940,6 +993,7 @@ document.getElementById("uciBtn").addEventListener("click", async () => {
     currentState = await apiMove(uci);
     document.getElementById("uciInput").value = "";
     hidePromoBar();
+    armHandoff();
     render(currentState);
   } catch (err) {
     setError(err.message);
@@ -948,6 +1002,7 @@ document.getElementById("uciBtn").addEventListener("click", async () => {
 
 (async () => {
   currentState = await apiGetState();
+  armHandoff();
   render(currentState);
 })();
 </script>
