@@ -116,7 +116,10 @@ class GameSession:
         estimation = guess_piece_probabilities(masked_info)
         self.cached_estimation = estimation
         self.cached_for_side = side_str
-        self.predict_remaining[side_str] = max(0, self.predict_remaining[side_str] - 1)
+        # A skipped prediction (target fully visible / eliminated) used no AI call,
+        # so it must not consume one of the player's limited predictions.
+        if not estimation.get("skipped"):
+            self.predict_remaining[side_str] = max(0, self.predict_remaining[side_str] - 1)
         return self.build_state()
 
     def _build_side_payload(self, color: chess.Color) -> dict:
@@ -419,6 +422,11 @@ HTML_PAGE = """<!DOCTYPE html>
       font-size: 12px;
       min-height: 16px;
     }
+    .msg-info {
+      color: #93c5fd;
+      font-size: 13px;
+      min-height: 0;
+    }
     .small-muted {
       font-size: 12px;
       color: #94a3b8;
@@ -470,6 +478,7 @@ HTML_PAGE = """<!DOCTYPE html>
 
     <div id="winnerBanner" class="winner-banner"></div>
     <div id="errorMsg" class="msg-error"></div>
+    <div id="infoMsg" class="msg-info"></div>
 
     <div class="main-grid">
       <div class="board-card">
@@ -858,6 +867,9 @@ function render(state) {
     .join(", ");
   document.getElementById("whiteTopHint").textContent = (hasPred && activeTurn === "white" && wTop) ? `Top: ${wTop}` : "";
   document.getElementById("blackTopHint").textContent = (hasPred && activeTurn === "black" && bTop) ? `Top: ${bTop}` : "";
+
+  document.getElementById("infoMsg").textContent =
+    (hasPred && activeEst.notice) ? `ℹ️ ${activeEst.notice}` : "";
 
   if (!hasPred) {
     document.getElementById("topSquares").textContent = `Target: ${state.target_piece}（尚未估算）`;

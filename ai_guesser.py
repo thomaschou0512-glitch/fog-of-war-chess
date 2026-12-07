@@ -213,7 +213,7 @@ def _extract_my_captured_list(masked_info: dict[str, Any]) -> list[str]:
 def _should_skip_api_call(
     masked_info: dict[str, Any],
     target_piece: str,
-) -> tuple[bool, dict[str, float], str]:
+) -> tuple[bool, dict[str, float], str, str]:
     """Skip Gemini API only when target pieces are all visible or all eliminated."""
     visible_enemy = masked_info.get("visible_enemy_pieces") or {}
     enemy_captured = _extract_enemy_captured_list(masked_info)
@@ -263,6 +263,7 @@ def _should_skip_api_call(
             True,
             weights,
             f"all surviving {target_piece} visible at {seen_squares} (captured={captured_target_count})",
+            f"敵方 {target_piece} 已全部在你的視野內（{', '.join(seen_squares)}），不需要預測，本次不扣除預測次數。",
         )
 
     if (
@@ -272,9 +273,14 @@ def _should_skip_api_call(
         and len(seen_squares) == 0
     ):
         weights = {sq: 0.0 for sq in ALL_SQUARES}
-        return True, weights, f"all {target_piece} eliminated ({captured_target_count}/{max_count})"
+        return (
+            True,
+            weights,
+            f"all {target_piece} eliminated ({captured_target_count}/{max_count})",
+            f"敵方 {target_piece} 已全數被吃掉，不需要預測，本次不扣除預測次數。",
+        )
 
-    return False, {}, ""
+    return False, {}, "", ""
 
 
 def build_user_prompt(
@@ -326,17 +332,20 @@ def guess_piece_probabilities(
     viewer_color = str(masked_info.get("viewer_color", "white")).strip().lower()
     forbidden = _extract_forbidden_squares(masked_info)
 
-    should_skip, fixed_weights, skip_reason = _should_skip_api_call(masked_info, target_piece)
+    should_skip, fixed_weights, skip_reason, skip_notice = _should_skip_api_call(masked_info, target_piece)
     if should_skip:
         print(f"[AI Guesser] skipped API ({skip_reason}) -> 0 tokens used")
-        return normalize_prediction(
+        result = normalize_prediction(
             target_piece=target_piece,
             raw_weights=fixed_weights,
             raw_promotion_squares=[],
-            forbidden=forbidden,
-            allowed_candidates=ALL_SQUARES_SET - forbidden,
+            forbidden=set(),
+            allowed_candidates=ALL_SQUARES_SET,
             viewer_color=viewer_color,
         )
+        result["skipped"] = True
+        result["notice"] = skip_notice
+        return result
 
     candidates = _compute_candidate_squares(masked_info, target_piece, forbidden)
     candidate_set = set(candidates)
