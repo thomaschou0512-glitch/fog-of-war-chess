@@ -76,7 +76,3 @@ python -m pytest
 | POST | `/api/predict` | 觸發 AI 預測 |
 | POST | `/api/predict/clear` | 清除預測 |
 | POST | `/api/reset` | 重新開局 |
-
-## 授權
-
-[MIT](LICENSE)
